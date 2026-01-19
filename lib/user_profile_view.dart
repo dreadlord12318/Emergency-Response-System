@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class UserProfileView extends StatefulWidget {
   final VoidCallback onLogout;
@@ -14,17 +15,21 @@ class _UserProfileViewState extends State<UserProfileView> {
   
   // Controllers for editing
   bool isEditing = false;
+  bool isLoading = true;
   late TextEditingController _nameController;
   late TextEditingController _phoneController;
   late TextEditingController _locationController;
+  late TextEditingController _emergencyController;
 
   @override
   void initState() {
     super.initState();
     // Initialize with current Firebase data or defaults
-    _nameController = TextEditingController(text: user?.displayName ?? "John Doe");
-    _phoneController = TextEditingController(text: "+63 XXX YYY ZZZZ");
-    _locationController = TextEditingController(text: "Dumaguete City, Philippines");
+   _nameController = TextEditingController(text: "");
+  _phoneController = TextEditingController(text: "");
+  _locationController = TextEditingController(text: "");
+  _emergencyController = TextEditingController(text: "");
+    _loadUserData();
   }
 
   @override
@@ -32,6 +37,7 @@ class _UserProfileViewState extends State<UserProfileView> {
     _nameController.dispose();
     _phoneController.dispose();
     _locationController.dispose();
+    _emergencyController.dispose();
     super.dispose();
   }
 
@@ -39,6 +45,12 @@ class _UserProfileViewState extends State<UserProfileView> {
     try {
       // Update Name in Firebase Auth
       await user?.updateDisplayName(_nameController.text);
+      await FirebaseFirestore.instance.collection('users').doc(user?.uid).set({
+        'name': _nameController.text,
+        'phone': _phoneController.text,
+        'location': _locationController.text,
+        'emergency_contact': _emergencyController.text,
+      });
       
       setState(() => isEditing = false);
       
@@ -49,6 +61,34 @@ class _UserProfileViewState extends State<UserProfileView> {
       print("Error updating profile: $e");
     }
   }
+
+  Future<void> _loadUserData() async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser != null) {
+
+    final doc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get();
+
+    if (doc.exists) {
+      final data = doc.data();
+      setState(() {
+        _nameController.text = data?['name'] ?? '';
+        _phoneController.text = data?['phone'] ?? '';
+        _locationController.text = data?['location'] ?? '';
+        _emergencyController.text = data?['emergency_contact'] ?? ''; 
+        isLoading = false;
+      });
+    }
+      else {
+      setState(() {
+      _nameController.text = currentUser.displayName ?? "New User";
+      _phoneController.text = "+63 XXX YYY ZZZZ";
+      _locationController.text = "Dumaguete City, Philippines";
+      _emergencyController.text = "None Set";
+      isLoading = false; 
+    });
+    }
+    }
+  }    
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +141,7 @@ class _UserProfileViewState extends State<UserProfileView> {
             _buildInfoTile(Icons.phone, "Phone", _phoneController),
             _buildInfoTile(Icons.email, "Email", TextEditingController(text: user?.email ?? ""), isEditable: false),
             _buildInfoTile(Icons.location_on, "Location", _locationController),
-            _buildInfoTile(Icons.add_circle, "Emergency Contact", TextEditingController(text: "+1 987 654 3210")),
+            _buildInfoTile(Icons.add_circle, "Emergency Contact", _emergencyController),
 
             const SizedBox(height: 30),
             

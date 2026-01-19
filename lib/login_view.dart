@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'register_view.dart';
 
 class LoginView extends StatefulWidget {
   final VoidCallback onLoginSuccess;
@@ -86,7 +87,16 @@ class _LoginViewState extends State<LoginView> {
                 const Text("Don't have an account?"),
                 TextButton(
                   onPressed: () {
-                    widget.onRegisterSuccess();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => RegisterView(
+                          onRegisterSuccess: widget.onRegisterSuccess,
+                          onLoginSuccess: widget.onLoginSuccess,
+                          onGoToLogin: () => Navigator.pop(context),
+                        ),
+                      ),
+                    );
                   },
                   child: const Text("Register"),
                 ),
